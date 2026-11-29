@@ -346,6 +346,16 @@ export function makeHass(seasonKey = 'futes') {
 
     put(`sensor.futes_${room.key}_cel`, mock.target, { unit_of_measurement: '°C' });
     put(`input_number.futes_${room.key}_cel`, mock.target, { min: 5, max: 30, step: 0.5 });
+    /* the hold end the logic reads: the living room is held for another
+       hour and a half, the others have an end that has already passed */
+    {
+      const end = room.key === 'living' ? new Date(Date.now() + 90 * 60000) : new Date(Date.now() - 3600000);
+      put(`input_datetime.futes_${room.key}_felulir_vege`, end.toISOString().slice(0, 19).replace('T', ' '), {
+        has_date: true,
+        has_time: true,
+        timestamp: Math.round(end.getTime() / 1000),
+      });
+    }
     put(`input_select.futes_${room.key}_uzemmod`, mock.mode === 'off' ? 'ki' : 'auto', {
       options: ['auto', 'ki'],
     });

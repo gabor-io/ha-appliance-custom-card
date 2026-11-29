@@ -570,6 +570,8 @@ export class HouseHeatingCard extends HTMLElement {
         break;
       case 'step':
       case 'boost':
+      case 'override':
+      case 'override-cancel':
       case 'hvac':
       case 'swing':
         this._roomAction(target);
@@ -581,7 +583,7 @@ export class HouseHeatingCard extends HTMLElement {
 
   _onChange(ev) {
     const target = ev.target.closest('[data-action]');
-    if (target && ['source', 'aggregation'].includes(target.dataset.action)) {
+    if (target && ['source', 'aggregation', 'override-until'].includes(target.dataset.action)) {
       this._roomAction(target);
     }
   }

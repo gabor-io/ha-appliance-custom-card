@@ -406,6 +406,8 @@ export function buildRoomsModel(hass, config) {
       override: {
         value: num(hass, ids.override),
         until: timeOf(hass, ids.override_until),
+        untilEntity: ids.override_until,
+        untilExists: Boolean(hass?.states?.[ids.override_until]),
         entity: ids.override,
       },
       source: {

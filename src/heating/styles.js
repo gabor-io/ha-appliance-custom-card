@@ -260,6 +260,14 @@ const FAMILY_STYLES = `
 .tablewrap { overflow-x: auto; min-width: 0; }
 .section { min-width: 0; }
 .controls { min-width: 0; }
+.controls.hold { margin-top: 6px; }
+.controls.hold .chip { padding: 5px 10px; font-size: .8rem; }
+.hold-label { font-size: .8rem; color: var(--ap-muted); }
+.hold-until { gap: 4px; }
+.hold-until input[type="time"] {
+  font: inherit; font-size: .8rem; border: none; background: transparent; color: var(--ap-text);
+  padding: 0; width: auto; min-width: 5.5em;
+}
 .controls select { max-width: 100%; }
 
 .tabs { display: flex; gap: 6px; }

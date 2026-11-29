@@ -388,6 +388,7 @@ kártyán alapértelmezés, és a `show_zones` kapcsolóval állítható.
 | `show_zones` (szobakártya) | egy szobánál igen | a szoba saját zónaértékei |
 | `show_switches` (házkártya) | `true` | kazán és gázretesz kapcsoló |
 | `boost_script` | `script.futes_boost` | a boost gomb scriptje, `szoba` mezővel |
+| `override_script` | `script.futes_felulbiralas` | a „Tartás” sor scriptje: `szoba` + `orak` (1/2/4) vagy `meddig` (óó:pp) vagy `vege: true` |
 | `name`, `language`, `compact`, `animate` | – | mint a többi kártyán |
 | `show_*` | `true` | szakaszok ki/be (szerkesztőből is) |
 
@@ -421,3 +422,14 @@ rooms:
 a téli kézi hűtés megerősítő kérdése. A demó visszaírja a kártyák
 szolgáltatáshívásait a mock állapotba, így a felülírás, a zónatáblázat és az
 ütemterv szerkesztése is kipróbálható.
+
+## Tartás (felülbírálás x órára vagy adott óráig)
+
+Ha a szobához létezik `input_datetime.<prefix>_<szoba>_felulir_vege`, a szobasor
+vezérlői alatt megjelenik egy „Tartás:” sor: **1 / 2 / 4 óra**, egy **óra:perc**
+mező („…-ig”), és ha a tartás fut, egy „Felülírva óó:pp-ig ✕” chip, ami
+megszünteti. A kártya csak az `override_script` scriptet hívja (alapból
+`script.futes_felulbiralas`, `szoba` mezővel); a célt a +/− gombokkal kell
+előtte beállítani. A tartást a háztartás logikája végzi: amíg a vége a
+jövőben van, az ütemező nem írja át a szoba célját, ütemezésváltáskor és
+előfűtéskor sem, a lejárat után pedig visszaáll az ütemezésre.

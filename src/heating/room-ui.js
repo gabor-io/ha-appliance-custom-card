@@ -336,7 +336,8 @@ function partsHtml(room, { t, hass }) {
 function notesHtml(room, { t, hass, season }) {
   const notes = [];
   if (room.overshoot) notes.push(t('ui.overshoot'));
-  if (room.override.until) {
+  /* with the hold row the end sits on its own chip */
+  if (!room.override.untilExists && room.override.until && room.override.until.getTime() > Date.now()) {
     notes.push(fill(t('ui.override_until'), { when: formatClock(room.override.until, hass) }));
   }
   if (room.preheat) {
@@ -429,6 +430,37 @@ export function controlsHtml(room, options) {
       ${room.parts.length ? select('aggregation', room.aggregation.options, room.aggregation.value, t('ui.aggregation_title')) : ''}
       ${swingHtml(room, options)}
       ${boost}
+    </div>
+    ${holdHtml(room, options)}`;
+}
+
+/**
+ * Holding the current setpoint past the schedule: for a few hours or until a
+ * clock time. The logic does the holding - the card only names the end, and
+ * only when the household has the end-time helper the logic reads.
+ */
+export function holdHtml(room, { t, hass }) {
+  if (!room.override.untilExists) return '';
+  const key = escapeHtml(room.key);
+  const until = room.override.until;
+  const active = Boolean(until && until.getTime() > Date.now());
+  const hours = [1, 2, 4]
+    .map(
+      (h) => `<button class="chip" type="button" data-action="override" data-room="${key}" data-hours="${h}">
+        ${escapeHtml(fill(t('ui.hold_hours'), { n: h }))}</button>`,
+    )
+    .join('');
+  const status = active
+    ? `<button class="chip" type="button" aria-pressed="true" data-action="override-cancel" data-room="${key}"
+        title="${escapeHtml(t('ui.hold_cancel'))}">${icon('timer')}<span>${escapeHtml(fill(t('ui.override_until'), { when: formatClock(until, hass) }))} ✕</span></button>`
+    : '';
+  return `
+    <div class="controls hold">
+      <span class="hold-label">${escapeHtml(t('ui.hold'))}</span>
+      ${hours}
+      <label class="chip hold-until"><input type="time" data-action="override-until" data-room="${key}"
+        aria-label="${escapeHtml(t('ui.hold_until'))}" value=""><span>${escapeHtml(t('ui.hold_until_suffix'))}</span></label>
+      ${status}
     </div>`;
 }
 
@@ -631,6 +663,29 @@ export function applyRoomAction({ hass, config, room, action, target }) {
     );
     if (next === current) return false;
     call('input_number', 'set_value', { entity_id: entity, value: next });
+    return true;
+  }
+
+  if (action === 'override' || action === 'override-until' || action === 'override-cancel') {
+    const script = config?.override_script || 'script.futes_felulbiralas';
+    const [, objectId] = script.split('.');
+    if (!objectId) return false;
+    const data = { szoba: room.key };
+    if (action === 'override') {
+      const hours = Number(target.dataset.hours);
+      if (!Number.isFinite(hours) || hours <= 0) return false;
+      data.orak = hours;
+    } else if (action === 'override-until') {
+      /* a time input also reports clicks; only a picked, not yet sent value
+         counts */
+      const value = target.value;
+      if (!value || target.dataset.sent === value) return false;
+      target.dataset.sent = value;
+      data.meddig = value;
+    } else {
+      data.vege = true;
+    }
+    call('script', objectId, data);
     return true;
   }
 
