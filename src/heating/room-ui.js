@@ -333,11 +333,15 @@ function partsHtml(room, { t, hass }) {
     .join('')}</div>`;
 }
 
-function notesHtml(room, { t, hass, season }) {
+function notesHtml(room, { t, hass, season, showControls }) {
   const notes = [];
   if (room.overshoot) notes.push(t('ui.overshoot'));
-  /* with the hold row the end sits on its own chip */
-  if (!room.override.untilExists && room.override.until && room.override.until.getTime() > Date.now()) {
+  /* With the hold row the end sits on its own chip, so the note would say it
+     twice. But that chip rides along with the controls: where those are
+     switched off the chip goes with them, and without this the only sign
+     that a room is being held would disappear entirely. */
+  const holdShown = room.override.untilExists && showControls !== false;
+  if (!holdShown && room.override.until && room.override.until.getTime() > Date.now()) {
     notes.push(fill(t('ui.override_until'), { when: formatClock(room.override.until, hass) }));
   }
   if (room.preheat) {
