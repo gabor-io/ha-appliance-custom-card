@@ -47,7 +47,7 @@ Mind felülírható a kártya `entities:` blokkjából; itt az alapértelmezés 
 | fűtésre engedett napi | `sensor.gaz_futesi_keret_napi` | m³/nap |
 | melegvíz napi | `input_number.gaz_melegviz_napi` | m³/nap |
 | előrejelzés csak gázzal | `sensor.gaz_elorejelzes_csak_gaz` | m³ |
-| előrejelzés egyenleg | `sensor.gaz_elorejelzes_egyenleg` | m³ (negatív = túllépne) |
+| előrejelzés egyenleg | `sensor.gaz_elorejelzes_egyenleg` | m³: maradék − tartalék − előrejelzés. Negatívnál előbb a tartalék fogy; a keretet csak a tartaléknál nagyobb hiány lépi túl, a kártya csak akkor riaszt |
 | üzemmód | `input_select.futes_mod` | `auto` \| `csak_gaz` \| `csak_klima` \| `tavol` \| `ki` |
 | évszak (kézi) | `input_select.klima_evszak` | `auto` \| `futes` \| `hutes` |
 | évszak (tényleges) | `sensor.klima_evszak_aktiv` | `futes` \| `hutes` \| `atmeneti` |

@@ -14,6 +14,20 @@ import { STYLES } from './styles.js';
 import { icon } from '../shared/icons.js';
 import { escapeHtml, formatClock, formatDecimal } from '../shared/format.js';
 
+/* one sentence for the gas-only outlook: it fits above the reserve, it eats
+   into the reserve but stays inside the budget, or it overshoots the budget */
+function forecastText(forecast, t, hass) {
+  const o = forecast.outlook;
+  if (!o) return '';
+  const values = {
+    balance: formatDecimal(o.amount, hass, 1),
+    reserve: formatDecimal(forecast.reserve || 0, hass, 0),
+    left: formatDecimal(o.budgetLeft, hass, 1),
+  };
+  const key = o.state === 'ok' ? 'ui.forecast_ok' : o.state === 'reserve' ? 'ui.forecast_reserve' : 'ui.forecast_bad';
+  return fill(t(key), values);
+}
+
 export const HOUSE_DEFAULTS = {
   language: 'auto',
   compact: false,
@@ -176,13 +190,11 @@ export class HouseHeatingCard extends HTMLElement {
       alerts.push(`<div class="alert error">${icon('alert')}<span>${escapeHtml(t('ui.stale'))}</span></div>`);
     }
 
-    if (model.forecast.balance !== null && model.forecast.balance < 0) {
+    /* only a forecast past the whole reserve is an alarm; using part of the
+       reserve is what the reserve is for, and the pace section says so */
+    if (model.forecast.outlook?.state === 'over') {
       alerts.push(
-        `<div class="alert">${icon('heat')}<span>${escapeHtml(
-          fill(t('ui.forecast_bad'), {
-            balance: formatDecimal(Math.abs(model.forecast.balance), this._hass, 1),
-          }),
-        )}</span></div>`,
+        `<div class="alert">${icon('heat')}<span>${escapeHtml(forecastText(model.forecast, t, this._hass))}</span></div>`,
       );
     }
 
@@ -307,13 +319,9 @@ export class HouseHeatingCard extends HTMLElement {
         : `<div class="muted">${escapeHtml(fill(t('ui.hot_water'), { value: formatDecimal(pace.hotWater, this._hass, 1) }))}</div>`;
 
     const forecastLine =
-      !this._config.show_forecast || forecast.balance === null
+      !this._config.show_forecast || !forecast.outlook
         ? ''
-        : `<div class="muted">${escapeHtml(
-            forecast.balance < 0
-              ? fill(t('ui.forecast_bad'), { balance: formatDecimal(Math.abs(forecast.balance), this._hass, 1) })
-              : fill(t('ui.forecast_ok'), { balance: formatDecimal(forecast.balance, this._hass, 1) }),
-          )}</div>`;
+        : `<div class="muted">${escapeHtml(forecastText(forecast, t, this._hass))}</div>`;
 
     return `
       <div class="section">

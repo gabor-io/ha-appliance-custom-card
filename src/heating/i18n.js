@@ -97,7 +97,8 @@ const HU = {
     lasts: 'Ezzel az ütemmel a keret ~{days} napig tart',
     lasts_short: 'Ezzel az ütemmel a keret nem tart ki az időszak végéig',
     forecast_title: 'Előrejelzés',
-    forecast_ok: 'Csak gázzal is beleférne: {balance} m³ maradna',
+    forecast_ok: 'Csak gázzal is beleférne, a tartalékon felül {balance} m³ maradna',
+    forecast_reserve: 'Csak gázzal a {reserve} m³-es tartalékból {balance} m³ fogyna, a keretből {left} m³ maradna',
     forecast_bad: 'Csak gázzal {balance} m³-rel lépné túl a keretet',
     hot_water: 'Melegvíz és főzés: {value} m³/nap',
 
@@ -315,7 +316,8 @@ const EN = {
     lasts: 'At this pace the budget lasts ~{days} days',
     lasts_short: 'At this pace the budget will not last to the end of the period',
     forecast_title: 'Forecast',
-    forecast_ok: 'Gas alone would fit, with {balance} m³ to spare',
+    forecast_ok: 'Gas alone would fit, with {balance} m³ to spare above the reserve',
+    forecast_reserve: 'Gas alone would use {balance} m³ of the {reserve} m³ reserve, leaving {left} m³ of the budget',
     forecast_bad: 'Gas alone would overshoot the budget by {balance} m³',
     hot_water: 'Hot water and cooking: {value} m³/day',
 

@@ -161,7 +161,26 @@ export function buildHouseModel(hass, config) {
   const spendable = left === null ? null : left - (reserve || 0);
   const lastsDays = pace && pace > 0 && spendable !== null ? Math.floor(spendable / pace) : null;
 
+  /* the balance sensor is what is left of the budget after the safety reserve
+     and the gas-only forecast are taken off. A negative balance therefore
+     first eats into the reserve - only past the whole reserve does the
+     forecast overshoot the budget itself, and saying "overshoot" before that
+     point would cry wolf over gas the household is still entitled to */
   const balance = num(hass, ids.balance);
+  let outlook = null;
+  if (balance !== null) {
+    const cushion = reserve || 0;
+    if (balance >= 0) {
+      outlook = { state: 'ok', amount: balance, budgetLeft: balance + cushion };
+      /* exactly at the edge the reserve is spent to the last cubic metre and
+         nothing overshoots: `> 0` would call that an overshoot of zero, with
+         an alarm to match */
+    } else if (balance + cushion >= 0) {
+      outlook = { state: 'reserve', amount: -balance, budgetLeft: balance + cushion };
+    } else {
+      outlook = { state: 'over', amount: -(balance + cushion), budgetLeft: 0 };
+    }
+  }
 
   const sourceKey = stateOf(hass, ids.source);
   const source = SOURCES[sourceKey] || null;
@@ -190,7 +209,7 @@ export function buildHouseModel(hass, config) {
         (budget === null ? null : Math.round(budget * heatingValue)),
     },
     pace: { actual: pace, unknown: paceUnknown, heatingDaily, hotWater, lastsDays },
-    forecast: { gasOnly: num(hass, ids.forecast), balance },
+    forecast: { gasOnly: num(hass, ids.forecast), balance, reserve, outlook },
     source: {
       key: isUnavailable(sourceKey) ? null : sourceKey,
       icon: source?.icon || 'info',
