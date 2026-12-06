@@ -1,5 +1,25 @@
 # AEG GI8200X5TN – entitások és képességek
 
+## Hogyan találja meg a kártya a gépet
+
+Kétféleképpen, ebben a sorrendben:
+
+1. **Objektumnév-előtag** – a 3-as integrációnál minden entitás egy közös
+   törzsre épült (`sensor.aeg_gi8200x5tn_appliance_state`), ebből a kártya
+   kitalálta a többit.
+2. **`translation_key` az entitásnyilvántartásból** – a 4-es integráció
+   `electrolux_custom`-ra nevezte át a domainjét, amitől a Home Assistant
+   minden entitást újra létrehozott. Egy új entitás az azonosítóját a
+   **lefordított nevéből** és az eszköz nevéből kapja, magyar házban tehát
+   `sensor.kitchen_aeg_gi8200x5tn_keszulek_allapota` lett belőle. Ezt kívülről
+   nem lehet kitalálni, ezért a kártya az integráció saját kulcsát keresi
+   (`appliancestate`, `cyclephase`, `timetoend`, …), ami se a nyelvtől, se az
+   eszköz nevétől nem függ.
+
+Ha a frissítés után a kártya nem találja a gépet, érdemes a szerkesztőben
+újra kiválasztani az eszközt: a 4-es integráció új eszközt hoz létre, és a
+configban maradt régi `device` azonosító már nem létezik.
+
 A kártya ezekre az adatokra épül. Forrás: a Home Assistant Electrolux
 integrációjának diagnosztikai exportja és a GI8200X5TN gépkönyve.
 

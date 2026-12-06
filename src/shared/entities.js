@@ -90,6 +90,55 @@ export function fillFromDevice(hass, map, suffixes, deviceId) {
   return map;
 }
 
+/**
+ * Fills in gaps from the entity registry's translation keys.
+ *
+ * An object id is built once, from the entity's *translated* name, and then
+ * frozen - so it says what language the household runs in and what the
+ * device was called that day, not what the entity is. When an integration
+ * renames its domain (`electrolux` to `electrolux_custom`) every entity is
+ * created afresh, and a card that recognises entities by their English
+ * object id suddenly recognises none of them.
+ *
+ * The registry's `translation_key` is the integration's own name for the
+ * thing and changes with neither language nor device name, so it survives
+ * both. Home Assistant sends it to the frontend as part of the display
+ * entry (`"tk"` in `DISPLAY_DICT_OPTIONAL`), alongside the device id.
+ *
+ * Only gaps are filled, as with `fillFromDevice`: an override or an earlier
+ * hit always wins.
+ */
+export function fillFromTranslationKeys(hass, map, keys, deviceId) {
+  if (!deviceId || !hass?.entities) return map;
+
+  const found = new Map();
+  for (const item of Object.values(hass.entities)) {
+    if (item.device_id !== deviceId || !item.translation_key) continue;
+    found.set(`${item.entity_id.split('.')[0]}.${item.translation_key}`, item.entity_id);
+  }
+
+  for (const [key, spec] of Object.entries(keys)) {
+    if (map[key] || !spec) continue;
+    const id = found.get(`${spec[0]}.${spec[1]}`);
+    if (id && hass.states?.[id]) map[key] = id;
+  }
+  return map;
+}
+
+/** The devices that own an entity with this translation key, for the editors. */
+export function listDevicesByKey(hass, anchor) {
+  if (!hass?.entities || !hass?.devices) return [];
+  const devices = new Map();
+  for (const entry of Object.values(hass.entities)) {
+    if (!entry.device_id || entry.translation_key !== anchor.key) continue;
+    if (!entry.entity_id.startsWith(`${anchor.domain}.`)) continue;
+    const device = hass.devices[entry.device_id];
+    if (!device) continue;
+    devices.set(entry.device_id, device.name_by_user || device.name || entry.device_id);
+  }
+  return [...devices.entries()].map(([id, name]) => ({ id, name }));
+}
+
 /** The device an appliance's entities belong to, from any one of them. */
 export function deviceOf(hass, entityIds) {
   for (const entityId of entityIds) {
