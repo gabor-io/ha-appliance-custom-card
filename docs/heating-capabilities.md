@@ -48,7 +48,12 @@ Mind felülírható a kártya `entities:` blokkjából; itt az alapértelmezés 
 | melegvíz napi | `input_number.gaz_melegviz_napi` | m³/nap |
 | előrejelzés csak gázzal | `sensor.gaz_elorejelzes_csak_gaz` | m³ |
 | előrejelzés egyenleg | `sensor.gaz_elorejelzes_egyenleg` | m³: maradék − tartalék − előrejelzés. Negatívnál előbb a tartalék fogy; a keretet csak a tartaléknál nagyobb hiány lépi túl, a kártya csak akkor riaszt |
-| üzemmód | `input_select.futes_mod` | `auto` \| `csak_gaz` \| `csak_klima` \| `tavol` \| `ki` |
+| üzemmód | `input_select.futes_mod` | `auto` \| `csak_gaz` \| `csak_klima` \| `tavol` \| `fagyvedelem` \| `ki` |
+| távollét: cél minden szobában (fűtés) | `input_number.futes_tavollet_cel` | °C, `tavol` módban, **állítható a kártyáról** |
+| távollét: cél minden szobában (hűtés) | `input_number.hutes_tavollet_cel` | °C, hűtési évszakban ezt mutatja és állítja |
+| visszaérkezés | `input_datetime.futes_visszaerkezes` | dátum + idő, **állítható a kártyáról**; múltbeli érték = nincs tervezett visszaérkezés |
+| visszaállás időpontja | `sensor.futes_hazaerkezes_inditas` | timestamp: ekkor áll vissza a normál ütemezésre, hogy a visszaérkezésre minden szoba komfortértéken legyen |
+| automatikus távollét | `input_boolean.futes_automatikus_tavollet` | on: a logika kapcsolt távolra (12 órája senki sincs itthon, mindenki 20 km-en túl) |
 | évszak (kézi) | `input_select.klima_evszak` | `auto` \| `futes` \| `hutes` |
 | évszak (tényleges) | `sensor.klima_evszak_aktiv` | `futes` \| `hutes` \| `atmeneti` |
 | forrás | `sensor.futes_forras` | `gaz` \| `hibrid` \| `klima` \| `hutes` \| `fagyvedelem` \| `ki` |

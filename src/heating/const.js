@@ -51,6 +51,13 @@ export const HOUSE_ENTITIES = {
   boiler: 'input_boolean.kazan_uzemkesz',
   automation: 'input_boolean.futes_automatika',
   erv_lock: 'input_boolean.szellozteto_gaz_retesz',
+  /* away: one target for every room, a return time the house heats (or
+     cools) towards, and the moment the logic will switch back for it */
+  away_heat: 'input_number.futes_tavollet_cel',
+  away_cool: 'input_number.hutes_tavollet_cel',
+  return_at: 'input_datetime.futes_visszaerkezes',
+  return_start: 'sensor.futes_hazaerkezes_inditas',
+  away_auto: 'input_boolean.futes_automatikus_tavollet',
   /* the weekly plan is a built-in Home Assistant schedule helper: on means
      the comfort band, off means the night band */
   schedule: 'schedule.futes_komfort',
@@ -101,8 +108,12 @@ export const MODES = [
   { key: 'csak_gaz', icon: 'heat' },
   { key: 'csak_klima', icon: 'ac' },
   { key: 'tavol', icon: 'away' },
+  { key: 'fagyvedelem', icon: 'frost_guard' },
   { key: 'ki', icon: 'power' },
 ];
+
+/** The modes in which the away settings (target, return time) apply. */
+export const AWAY_MODES = ['tavol', 'fagyvedelem'];
 
 /** The manual season choice (`input_select.klima_evszak`). */
 export const SEASON_CHOICES = [

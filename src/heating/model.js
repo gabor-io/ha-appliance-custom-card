@@ -250,6 +250,28 @@ export function buildHouseModel(hass, config) {
       boiler: stateObj(hass, ids.boiler) ? isOn(hass, ids.boiler) : null,
       ervLock: stateObj(hass, ids.erv_lock) ? isOn(hass, ids.erv_lock) : null,
     },
+    /* the away settings exist only where the house has the helpers; a card
+       without them simply shows no away block */
+    away: (() => {
+      const cooling = stateOf(hass, ids.season_active) === 'hutes';
+      const targetEntity = cooling ? ids.away_cool : ids.away_heat;
+      const targetObj = stateObj(hass, targetEntity);
+      const returnAt = timeOf(hass, ids.return_at);
+      return {
+        available: Boolean(targetObj || stateObj(hass, ids.return_at)),
+        targetEntity,
+        target: num(hass, targetEntity),
+        min: Number(targetObj?.attributes?.min ?? (cooling ? 24 : 10)),
+        max: Number(targetObj?.attributes?.max ?? (cooling ? 32 : 22)),
+        step: Number(targetObj?.attributes?.step ?? 0.5),
+        returnEntity: stateObj(hass, ids.return_at) ? ids.return_at : null,
+        /* a return time in the past is a finished trip, not a plan */
+        returnAt: returnAt && returnAt.getTime() > Date.now() ? returnAt : null,
+        start: timeOf(hass, ids.return_start),
+        auto: stateObj(hass, ids.away_auto) ? isOn(hass, ids.away_auto) : false,
+        cooling,
+      };
+    })(),
   };
 }
 

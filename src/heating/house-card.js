@@ -1,4 +1,5 @@
 import {
+  AWAY_MODES,
   CARD_VERSION,
   HOUSE_CARD_NAME,
   HOUSE_EDITOR_NAME,
@@ -440,9 +441,83 @@ export class HouseHeatingCard extends HTMLElement {
         ${automation ? `<div class="chips">${automation}</div>` : ''}
         <div class="section-title">${escapeHtml(t('ui.mode_title'))}</div>
         <div class="seg" data-group="mode">${modeButtons}</div>
+        ${this._awayHtml(model, t)}
         <div class="section-title">${escapeHtml(t('ui.season_title'))}</div>
         <div class="seg" data-group="season">${seasonButtons}</div>
         ${outdoor}${overridden}${confirm}
+      </div>`;
+  }
+
+  /**
+   * Away settings, shown while the house is in an away mode.
+   *
+   * One target for every room (heating or cooling, by season) and the time
+   * someone comes back: the logic works out when to switch back so the
+   * rooms are at their comfort value by then, and the card says when that
+   * will be. Picking the mode first and then the details keeps the block
+   * out of the way on an ordinary day.
+   */
+  _awayHtml(model, t) {
+    const away = model.away;
+    if (!away?.available || !AWAY_MODES.includes(model.mode.key)) return '';
+    const dec = (value) => formatDecimal(value, this._hass, 1);
+
+    /* frost guard is a fixed 12 C in the logic, so there is nothing to set */
+    const target =
+      away.target === null || model.mode.key === 'fagyvedelem'
+        ? ''
+        : `<div class="away-row">
+            <span class="away-label">${escapeHtml(t(away.cooling ? 'ui.away_target_cool' : 'ui.away_target'))}</span>
+            <span class="away-step">
+              <button class="step-btn" type="button" data-action="away-step" data-value="-1"
+                ${away.target <= away.min ? 'disabled' : ''} aria-label="-">&minus;</button>
+              <b>${escapeHtml(dec(away.target))} &deg;C</b>
+              <button class="step-btn" type="button" data-action="away-step" data-value="1"
+                ${away.target >= away.max ? 'disabled' : ''} aria-label="+">+</button>
+            </span>
+          </div>`;
+
+    const pad = (n) => String(n).padStart(2, '0');
+    const local = (d) =>
+      `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    const clear = away.returnAt
+      ? `<button class="step-btn" type="button" data-action="away-return-clear"
+          aria-label="${escapeHtml(t('ui.away_return_clear'))}">&#10005;</button>`
+      : '';
+    /* the floor of the picker is midnight today, not "now": a `min` that
+       moves every minute changes this section's html every minute, and the
+       card would then replace the field under the finger that is filling
+       it in. A time already past is refused on save anyway. */
+    const midnight = new Date();
+    midnight.setHours(0, 0, 0, 0);
+    const returnRow = !away.returnEntity
+      ? ''
+      : `<div class="away-row">
+          <span class="away-label">${escapeHtml(t('ui.away_return'))}</span>
+          <span class="away-step">
+            <input type="datetime-local" data-action="away-return" min="${local(midnight)}"
+              value="${away.returnAt ? local(away.returnAt) : ''}">
+            ${clear}
+          </span>
+        </div>`;
+
+    const notes = [];
+    if (away.auto) notes.push(t('ui.away_auto'));
+    if (away.returnAt && away.start) {
+      notes.push(
+        fill(t(away.cooling ? 'ui.away_start_cool' : 'ui.away_start'), {
+          time: this._when(away.start),
+          back: this._when(away.returnAt),
+        }),
+      );
+    } else if (!away.returnAt) {
+      notes.push(t('ui.away_no_return'));
+    }
+
+    return `
+      <div class="away">
+        ${target}${returnRow}
+        ${notes.map((note) => `<div class="muted">${escapeHtml(note)}</div>`).join('')}
       </div>`;
   }
 
@@ -567,6 +642,28 @@ export class HouseHeatingCard extends HTMLElement {
       case 'meter-save':
         this._saveMeter();
         break;
+      case 'away-step': {
+        const away = model.away;
+        if (!away?.targetEntity || away.target === null) break;
+        const next = Math.min(away.max, Math.max(away.min, away.target + Number(value) * away.step));
+        this._haptic('light');
+        this._call('input_number', 'set_value', {
+          entity_id: away.targetEntity,
+          value: Math.round(next * 10) / 10,
+        });
+        break;
+      }
+      case 'away-return-clear':
+        /* a return time in the past is how "no return planned" is stored:
+           input_datetime has no empty value */
+        if (model.away?.returnEntity) {
+          this._haptic('light');
+          this._call('input_datetime', 'set_datetime', {
+            entity_id: model.away.returnEntity,
+            timestamp: Math.floor(Date.now() / 1000) - 60,
+          });
+        }
+        break;
       case 'toggle-flag':
         this._haptic('medium');
         this._call('input_boolean', 'toggle', { entity_id: target.dataset.entity });
@@ -594,6 +691,26 @@ export class HouseHeatingCard extends HTMLElement {
     if (target && ['source', 'aggregation', 'override-until'].includes(target.dataset.action)) {
       this._roomAction(target);
     }
+    if (target?.dataset.action === 'away-return') this._saveReturn(target.value);
+  }
+
+  /**
+   * The return time from a `datetime-local` field.
+   *
+   * The field gives local wall-clock time without a zone, which is exactly
+   * what `input_datetime.set_datetime` takes as `datetime`. A time already
+   * past is refused: it would read as "no return planned".
+   */
+  _saveReturn(raw) {
+    const entity = this._model?.away?.returnEntity;
+    if (!entity || !raw) return;
+    const when = new Date(raw);
+    if (!Number.isFinite(when.getTime()) || when.getTime() <= Date.now()) return;
+    this._haptic('light');
+    this._call('input_datetime', 'set_datetime', {
+      entity_id: entity,
+      datetime: `${raw.replace('T', ' ')}:00`.slice(0, 19),
+    });
   }
 
   _roomAction(target) {

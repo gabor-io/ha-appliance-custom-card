@@ -248,8 +248,20 @@ export function makeHass(seasonKey = 'futes') {
 
     /* --- house controls --- */
     entity('input_select.futes_mod', 'auto', {
-      options: ['auto', 'csak_gaz', 'csak_klima', 'tavol', 'ki'],
+      options: ['auto', 'csak_gaz', 'csak_klima', 'tavol', 'fagyvedelem', 'ki'],
     }),
+    /* away: one target for every room and a planned return */
+    entity('input_number.futes_tavollet_cel', 16, { min: 10, max: 22, step: 0.5, unit_of_measurement: '°C' }),
+    entity('input_number.hutes_tavollet_cel', 28, { min: 24, max: 32, step: 0.5, unit_of_measurement: '°C' }),
+    entity('input_datetime.futes_visszaerkezes', '2026-12-08 18:00:00', {
+      has_date: true,
+      has_time: true,
+      timestamp: Math.floor(Date.now() / 1000) + 30 * 3600,
+    }),
+    entity('sensor.futes_hazaerkezes_inditas', new Date(Date.now() + 26 * 3600 * 1000).toISOString(), {
+      device_class: 'timestamp',
+    }),
+    entity('input_boolean.futes_automatikus_tavollet', 'off'),
     entity('input_select.klima_evszak', season.season_choice, {
       options: ['auto', 'futes', 'hutes'],
     }),

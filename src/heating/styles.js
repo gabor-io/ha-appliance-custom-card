@@ -111,6 +111,12 @@ const FAMILY_STYLES = `
 .seg button[disabled] { opacity: .4; cursor: not-allowed; }
 
 /* ---------- meter ---------- */
+.away { display: grid; gap: 8px; margin: 4px 0 10px; padding: 10px 12px; border-radius: 12px; background: var(--ap-tile, rgba(127,127,127,.08)); }
+.away-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.away-label { font-size: .85rem; color: var(--ap-muted); }
+.away-step { display: inline-flex; align-items: center; gap: 8px; }
+.away-step b { min-width: 4.5em; text-align: center; }
+.away input[type="datetime-local"] { font: inherit; color: inherit; background: transparent; border: 1px solid var(--ap-line, rgba(127,127,127,.3)); border-radius: 8px; padding: 4px 6px; }
 .meter { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
 .meter .field { display: grid; gap: 4px; flex: 1 1 150px; }
 .meter .field span { font-size: .7rem; text-transform: uppercase; letter-spacing: .05em; color: var(--ap-muted); }
