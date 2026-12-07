@@ -76,10 +76,12 @@ export const ROOMS = [
 const ZONE_TEMPS = {
   futes: {
     komfort: { bath: 20.5, living: 20.5, room_1: 20.5, room_2: 20.5, room_3: 20.5 },
+    komfort_plusz: { living: 21, room_1: 21, room_2: 21, room_3: 21 },
     ejszaka: { bath: 19, living: 19, room_1: 19.5, room_2: 19.5, room_3: 19.5 },
   },
   hutes: {
     komfort: { living: 25.5, room_1: 25.5, room_2: 25.5, room_3: 25.5 },
+    komfort_plusz: { living: 25, room_1: 25, room_2: 25, room_3: 25 },
     ejszaka: { living: 26.5, room_1: 26.5, room_2: 26.5, room_3: 26.5 },
   },
 };
@@ -288,6 +290,19 @@ export function makeHass(seasonKey = 'futes') {
       editable: true,
     }),
     entity('input_boolean.futes_automatika', 'on'),
+    /* --- segments: the day in the household's own phases, switched on a
+       clock time or on the phones' sleep focus --- */
+    entity('input_text.futes_szakasz_aktiv', 'komfort_plusz'),
+    entity('input_text.futes_szakasz_naplo', `ejszaka:${Math.floor(Date.now() / 1000) - 12 * 3600},komfort:${Math.floor(Date.now() / 1000) - 6 * 3600},komfort_plusz:${Math.floor(Date.now() / 1000) - 3 * 3600}`),
+    entity('input_text.futes_szakasz_def_komfort', JSON.stringify({ nev: 'Komfort', s: 1, tip: 'ido', ido: '04:45', elo: 1 })),
+    entity('input_text.futes_szakasz_def_komfort_plusz', JSON.stringify({ nev: 'Komfort plusz', s: 2, tip: 'ebred', sz: ['anna'], tol: '03:00', tart: '09:00' })),
+    entity('input_text.futes_szakasz_def_ejszaka', JSON.stringify({ nev: 'Éjszaka', s: 3, tip: 'alszik', sz: ['anna', 'bence'], tol: '20:00', tart: '23:30', korr: 0 })),
+    entity('input_text.futes_alvas_fokuszok', 'Sleep,Alvás,Deep Sleep,Mély alvás'),
+    entity('sensor.futes_kovetkezo_elofutes', 'unknown', { device_class: 'timestamp' }),
+    entity('sensor.futes_kovetkezo_elofutes_szakasz', ''),
+    entity('person.anna', 'home', { friendly_name: 'Anna' }),
+    entity('person.bence', 'not_home', { friendly_name: 'Bence' }),
+    entity('person.cili', 'home', { friendly_name: 'Cili' }),
     /* the heat pump's own economics, as the house calculates them */
     entity('sensor.klima_cop', season.cop, { state_class: 'measurement' }),
     entity('sensor.klima_cop_kicsi', season.cop ? Number((season.cop - 0.7).toFixed(1)) : null, {
@@ -517,6 +532,9 @@ export function makeHass(seasonKey = 'futes') {
       if (message.type === 'schedule/list') {
         return Promise.resolve([{ ...schedule }, { ...bathSchedule }]);
       }
+      if (message.type === 'config/entity_registry/get' && !message.entity_id.startsWith('schedule.')) {
+        return Promise.resolve({ entity_id: message.entity_id, unique_id: message.entity_id.split('.')[1] });
+      }
       if (message.type === 'config/entity_registry/get') {
         const unique = message.entity_id === 'schedule.furdo_komfort' ? bathSchedule.id : schedule.id;
         return Promise.resolve({ entity_id: message.entity_id, unique_id: unique });
@@ -526,6 +544,28 @@ export function makeHass(seasonKey = 'futes') {
         const item = id === bathSchedule.id ? bathSchedule : schedule;
         Object.assign(item, rest);
         return Promise.resolve({ ...item });
+      }
+      /* the segment editor creates and removes helpers like the helper
+         dialogs do; the demo keeps them in the state machine */
+      if (message.type === 'input_text/create' || message.type === 'input_number/create') {
+        const domain = message.type.split('/')[0];
+        const id = `${domain}.${message.name}`;
+        states[id] = {
+          entity_id: id,
+          state: domain === 'input_text' ? '' : String(message.min ?? 0),
+          attributes: { ...message, type: undefined },
+          last_changed: new Date().toISOString(),
+          last_updated: new Date().toISOString(),
+        };
+        return Promise.resolve({ id: message.name, name: message.name });
+      }
+      if (message.type === 'input_text/update' || message.type === 'input_number/update') {
+        return Promise.resolve({});
+      }
+      if (message.type === 'input_text/delete' || message.type === 'input_number/delete') {
+        const domain = message.type.split('/')[0];
+        delete states[`${domain}.${message[`${domain}_id`]}`];
+        return Promise.resolve(null);
       }
       if (message.type === 'history/history_during_period') {
         /* 24 hours of plausible readings so the sparkline has something to

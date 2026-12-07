@@ -219,7 +219,7 @@ export function zoneSetpointsHtml(room, { t, hass, zones = [], season }) {
           (zone) => `
         <div class="zonerow">
           <i class="zdot" style="background:${zone.colour}"></i>
-          <span class="zname">${escapeHtml(t(`zone.${zone.key}`, zone.key))}</span>
+          <span class="zname">${escapeHtml(zone.label || t(`zone.${zone.key}`, zone.key))}</span>
           <div class="spacer"></div>
           <button class="step-btn" type="button" data-action="zone-step" data-entity="${escapeHtml(zone.entity)}" data-dir="-1">−</button>
           <span class="zval">${escapeHtml(zone.value === null ? '–' : `${formatDecimal(zone.value, hass, 1)} °C`)}</span>
@@ -240,7 +240,7 @@ export function zoneSetpointsHtml(room, { t, hass, zones = [], season }) {
 export function bandText(room, { t, hass }) {
   const schedule = room.schedule;
   if (!schedule) return '';
-  const zone = t(`zone.${schedule.zone}`, schedule.zone);
+  const zone = schedule.label || t(`zone.${schedule.zone}`, schedule.zone);
   return schedule.nextEvent
     ? fill(t('ui.band_until'), { zone, time: formatClock(schedule.nextEvent, hass) })
     : zone;

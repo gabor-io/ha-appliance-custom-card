@@ -22,6 +22,8 @@ import {
   ROOM_ACTIVE,
   ROOM_SUGGESTION,
   SCHEDULE_ZONES,
+  SEGMENT_PALETTE,
+  SEGMENT_TYPES,
   SOURCES,
   TEMP_MAX,
   TEMP_MIN,
@@ -29,6 +31,7 @@ import {
   TREND_CLAMP,
   WEEKDAYS,
   WINDOW_STATES,
+  ZONES,
 } from './const.js';
 import {
   houseEntities,
@@ -478,6 +481,21 @@ export function buildRoomsModel(hass, config) {
 /** Which band a room is in right now, per its own schedule helper. */
 export function roomSchedule(hass, config, entityId) {
   const ids = houseEntities(config);
+  /* rooms on the house plan follow the segments once the house has them;
+     a room with a plan of its own (the bathroom) keeps its helper */
+  if (!entityId) {
+    const segments = buildSegmentsModel(hass, config);
+    if (segments.ok && segments.active) {
+      return {
+        entity: segments.entities.active,
+        own: false,
+        zone: segments.active.id,
+        label: segments.active.nev,
+        segment: true,
+        nextEvent: segments.next?.time || null,
+      };
+    }
+  }
   const entity = entityId || config?.schedule_entity || ids.schedule;
   const obj = stateObj(hass, entity);
   if (!obj) return null;
@@ -490,6 +508,188 @@ export function roomSchedule(hass, config, entityId) {
     zone: obj.state === 'on' ? zoneOn : zoneOff,
     nextEvent: next && Number.isFinite(next.getTime()) ? next : null,
   };
+}
+
+/* ------------------------------ segments ------------------------------ */
+
+const ZONE_COLOURS = Object.fromEntries(ZONES.map((zone) => [zone.key, zone.colour]));
+
+/** `"Komfort plusz!"` -> `"komfort_plusz"`, the way Home Assistant slugs a name. */
+export function segmentSlug(text) {
+  return String(text || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 24);
+}
+
+/** `"komfort:1796615100,ejszaka:1796594400"` -> `{ komfort: Date, … }` */
+export function parseSegmentLog(raw) {
+  const out = {};
+  for (const part of String(raw || '').split(',')) {
+    const [id, ts] = part.split(':');
+    const seconds = Number(ts);
+    if (id && Number.isFinite(seconds) && seconds > 0) out[id.trim()] = new Date(seconds * 1000);
+  }
+  return out;
+}
+
+export function formatSegmentLog(log) {
+  return Object.entries(log)
+    .map(([id, when]) => `${id}:${Math.floor((when instanceof Date ? when.getTime() : Number(when)) / 1000)}`)
+    .join(',');
+}
+
+/** A definition as the house logic reads it, with defaults filled in. */
+export function normaliseSegment(id, raw) {
+  const def = raw && typeof raw === 'object' ? raw : {};
+  const tip = SEGMENT_TYPES.includes(def.tip) ? def.tip : 'ido';
+  return {
+    id,
+    nev: String(def.nev || id),
+    s: Number.isFinite(Number(def.s)) ? Number(def.s) : 99,
+    tip,
+    ido: def.ido || null,
+    elo: Boolean(def.elo),
+    sz: Array.isArray(def.sz) ? def.sz.map(String) : [],
+    tol: def.tol || null,
+    tart: def.tart || null,
+    korr: def.korr === 0 ? 0 : 1,
+  };
+}
+
+/** The JSON stored back: only the keys the logic reads, nothing empty. */
+export function serialiseSegment(segment) {
+  const out = { nev: segment.nev, s: segment.s, tip: segment.tip };
+  if (segment.tip === 'ido') {
+    out.ido = segment.ido || '06:00';
+    if (segment.elo) out.elo = 1;
+  } else {
+    out.sz = segment.sz || [];
+    out.tol = segment.tol || '00:00';
+    out.tart = segment.tart || '23:59';
+  }
+  if (segment.korr === 0) out.korr = 0;
+  return JSON.stringify(out);
+}
+
+/** Everyone the house knows, for the "whose phone" choice. */
+export function personsOf(hass) {
+  return Object.values(hass?.states || {})
+    .filter((obj) => obj.entity_id.startsWith('person.'))
+    .map((obj) => ({
+      id: obj.entity_id.slice('person.'.length),
+      name: obj.attributes?.friendly_name || obj.entity_id.slice('person.'.length),
+      home: obj.state === 'home',
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'hu'));
+}
+
+/**
+ * The day split into the household's own segments.
+ *
+ * Every `input_text` whose id starts with the configured prefix holds one
+ * segment as JSON; the house logic owns the switching, the card only shows
+ * and edits the definitions.
+ */
+const SEGMENTS_CACHE = new WeakMap();
+
+/**
+ * The model is read per room by both cards, so it is built once per `hass`:
+ * every segment costs a full pass over the states, and Home Assistant hands
+ * us a fresh `hass` whenever anything changes.
+ */
+export function buildSegmentsModel(hass, config) {
+  if (!hass) return computeSegmentsModel(hass, config);
+  const ids = houseEntities(config);
+  const key = [
+    ids.segment_active, ids.segment_log, ids.segment_prefix,
+    ids.segment_next, ids.segment_next_zone, ids.sleep_focus,
+  ].join('|');
+  let byConfig = SEGMENTS_CACHE.get(hass);
+  if (!byConfig) {
+    byConfig = new Map();
+    SEGMENTS_CACHE.set(hass, byConfig);
+  }
+  if (!byConfig.has(key)) byConfig.set(key, computeSegmentsModel(hass, config));
+  return byConfig.get(key);
+}
+
+function computeSegmentsModel(hass, config) {
+  const ids = houseEntities(config);
+  const entities = {
+    active: ids.segment_active,
+    log: ids.segment_log,
+    prefix: ids.segment_prefix,
+    next: ids.segment_next,
+    nextZone: ids.segment_next_zone,
+    sleepFocus: ids.sleep_focus,
+  };
+  const activeObj = stateObj(hass, entities.active);
+  if (!activeObj || !entities.prefix) return { ok: false, entities, list: [] };
+
+  const list = [];
+  for (const obj of Object.values(hass?.states || {})) {
+    if (!obj.entity_id.startsWith(entities.prefix)) continue;
+    const raw = String(obj.state || '').trim();
+    if (!raw.startsWith('{')) continue;
+    let parsed = null;
+    try {
+      parsed = JSON.parse(raw);
+    } catch (err) {
+      continue;
+    }
+    const segment = normaliseSegment(obj.entity_id.slice(entities.prefix.length), parsed);
+    segment.entity = obj.entity_id;
+    list.push(segment);
+  }
+  list.sort((a, b) => a.s - b.s || a.nev.localeCompare(b.nev, 'hu'));
+
+  let extra = 0;
+  for (const segment of list) {
+    segment.colour = ZONE_COLOURS[segment.id] || SEGMENT_PALETTE[extra++ % SEGMENT_PALETTE.length];
+  }
+
+  const log = parseSegmentLog(stateOf(hass, entities.log));
+  const activeId = isUnavailable(activeObj.state) ? null : activeObj.state;
+  const active = list.find((segment) => segment.id === activeId) || null;
+  if (active) active.since = log[active.id] || null;
+
+  const nextRaw = stateOf(hass, entities.next);
+  const nextTime = !isUnavailable(nextRaw) && nextRaw ? new Date(nextRaw) : null;
+  const nextId = stateOf(hass, entities.nextZone);
+  const nextSegment = list.find((segment) => segment.id === nextId) || null;
+
+  return {
+    ok: list.length > 0,
+    entities,
+    list,
+    log,
+    active,
+    next:
+      nextTime && Number.isFinite(nextTime.getTime()) && nextSegment
+        ? { time: nextTime, segment: nextSegment }
+        : null,
+    sleepFocus: String(stateOf(hass, entities.sleepFocus) || '')
+      .split(',')
+      .map((name) => name.trim())
+      .filter(Boolean),
+  };
+}
+
+/** The setpoint table of the segments, as `{ segment: { room: cell } }`. */
+export function buildSegmentTable(hass, config, season, rooms, segments) {
+  const table = {};
+  for (const segment of segments) {
+    table[segment.id] = {};
+    for (const room of rooms) {
+      const entity = zoneTempEntity(config, season, segment.id, room.key);
+      table[segment.id][room.key] = { entity, value: num(hass, entity) };
+    }
+  }
+  return table;
 }
 
 /** The flap of the room's air conditioner, with the modes that really work. */

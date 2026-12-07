@@ -261,6 +261,10 @@ const FAMILY_STYLES = `
 .ztable th.rowhead, .ztable td.rowhead { text-align: left; white-space: nowrap; }
 .ztable td .cell { display: inline-flex; align-items: center; gap: 4px; }
 .ztable td .val { min-width: 42px; font-weight: 700; color: var(--ap-text); font-variant-numeric: tabular-nums; }
+/* the editable cells had no background of their own, so a dark theme left
+   the card's light text on the browser's white default */
+.ztable td input.val { font-family: inherit; font-size: inherit; padding: 4px 6px; border-radius: 8px;
+  border: 1px solid var(--ap-line); background: var(--card-background-color, #fff); }
 .ztable .zdot { width: 9px; height: 9px; border-radius: 3px; display: inline-block; margin-right: 6px; }
 /* a wide table scrolls inside the card instead of widening it */
 .tablewrap { overflow-x: auto; min-width: 0; }
@@ -286,6 +290,28 @@ const FAMILY_STYLES = `
 .muted { font-size: .76rem; color: var(--ap-muted); }
 .empty { display: grid; gap: 8px; justify-items: center; padding: 22px 8px; color: var(--ap-muted); text-align: center; }
 .empty .icon { width: 42px; height: 42px; opacity: .5; }
+
+/* segments: the day as the household's own phases */
+.seg-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: .8rem; }
+.seg-step { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px;
+  background: color-mix(in srgb, var(--ap-text) 6%, transparent); color: var(--ap-text); }
+.seg-step.on { background: color-mix(in srgb, var(--ap-accent) 18%, transparent); color: var(--ap-accent); font-weight: 700; }
+.seg-arrow { color: var(--ap-muted); }
+.seg-row.active { box-shadow: inset 3px 0 0 var(--ap-accent); }
+.seg-row .seg-name { font-weight: 700; }
+.seg-row .step-btn[aria-pressed="true"] { border-color: var(--ap-accent); color: var(--ap-accent); }
+.seg-edit { display: grid; gap: 10px; padding: 12px; border-radius: 14px;
+  border: 1px solid var(--ap-line); background: color-mix(in srgb, var(--ap-text) 3%, transparent); }
+.seg-field { display: grid; gap: 4px; font-size: .76rem; color: var(--ap-muted); }
+.seg-field input { font: inherit; font-size: .9rem; padding: 7px 9px; border-radius: 10px; min-width: 0;
+  border: 1px solid var(--ap-line); background: var(--card-background-color, #fff); color: var(--ap-text); }
+.seg-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.seg-check { display: flex; align-items: center; gap: 8px; font-size: .82rem; color: var(--ap-text); }
+.seg-label { font-size: .76rem; color: var(--ap-muted); }
+.seg-error { font-size: .8rem; color: var(--ht-bad); }
+.seg-edit .ztable input.val { width: 4.2em; }
+.ztable tr.on td.rowhead { font-weight: 700; }
+.btn.danger { color: var(--ht-bad); border-color: color-mix(in srgb, var(--ht-bad) 40%, transparent); }
 `;
 
 export const STYLES = BASE_STYLES + FAMILY_STYLES;

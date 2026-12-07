@@ -7,7 +7,13 @@ import {
   ZONES,
 } from './const.js';
 import { getLanguage, translator } from './i18n.js';
-import { buildHouseModel, buildRoomsModel, buildZoneTable } from './model.js';
+import {
+  buildHouseModel,
+  buildRoomsModel,
+  buildSegmentsModel,
+  buildSegmentTable,
+  buildZoneTable,
+} from './model.js';
 import { applyRoomAction, roomRowHtml } from './room-ui.js';
 import { STYLES } from './styles.js';
 import { icon } from '../shared/icons.js';
@@ -177,6 +183,22 @@ export class HeatingRoomsCard extends HTMLElement {
   _zones(room) {
     if (!this._wantsZones) return null;
     const season = this._season === 'hutes' ? 'hutes' : 'futes';
+    /* a room on the house plan follows the segments once there are any */
+    const segments = !room.schedule?.own && !this._config.zones
+      ? buildSegmentsModel(this._hass, this._config)
+      : null;
+    if (segments?.ok) {
+      const table = buildSegmentTable(this._hass, this._config, season, [room], segments.list);
+      return segments.list
+        .map((segment) => ({
+          key: segment.id,
+          label: segment.nev,
+          colour: segment.colour,
+          entity: table[segment.id]?.[room.key]?.entity,
+          value: table[segment.id]?.[room.key]?.value ?? null,
+        }))
+        .filter((zone) => zone.entity && this._hass.states[zone.entity]);
+    }
     const keys = this._config.zones || SCHEDULE_ZONES;
     const table = buildZoneTable(this._hass, this._config, season, [room]);
     return keys

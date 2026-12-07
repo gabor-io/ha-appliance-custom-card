@@ -88,6 +88,7 @@
 
     if (domain === 'input_select' && service === 'select_option') set(data.entity_id, data.option);
     if (domain === 'input_number' && service === 'set_value') set(data.entity_id, data.value);
+    if (domain === 'input_text' && service === 'set_value') set(data.entity_id, data.value);
     if (domain === 'input_boolean' && service === 'toggle') {
       set(data.entity_id, hass.states[data.entity_id]?.state === 'on' ? 'off' : 'on');
     }
@@ -135,6 +136,7 @@
   function handleWS(message) {
     note(`ws ${message.type}`);
     const answer = hass.callWSRaw(message);
+    if (/^input_(text|number)\/(create|delete)$/.test(message.type)) answer.then(() => push());
     if (message.type === 'schedule/update') {
       /* the helper recomputes next_event on a save; the mock keeps it simple
          and just nudges the state object so the card reloads its blocks */

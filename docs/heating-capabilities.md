@@ -61,7 +61,12 @@ Mind felülírható a kártya `entities:` blokkjából; itt az alapértelmezés 
 | fűtésautomatika | `input_boolean.futes_automatika` | on/off, **kapcsolható a kártyáról** |
 | kazán üzemkész | `input_boolean.kazan_uzemkesz` | on/off, **kapcsolható a kártyáról** |
 | szellőztető gázretesz | `input_boolean.szellozteto_gaz_retesz` | on/off, **kapcsolható a kártyáról** |
-| heti ütemterv | `schedule.futes_komfort` | on = komfort sáv, off = éjszaka |
+| heti ütemterv | `schedule.futes_komfort` | on = komfort sáv, off = éjszaka (szakaszok nélkül) |
+| aktív szakasz | `input_text.futes_szakasz_aktiv` | a szakasz azonosítója, pl. `komfort_plusz` |
+| szakasznapló | `input_text.futes_szakasz_naplo` | `id:unix-ts,…`, mikor lépett be utoljára |
+| szakasz-definíciók | `input_text.futes_szakasz_def_<id>` | JSON, lásd [Szakaszok](#szakaszok) |
+| következő előfűtés | `sensor.futes_kovetkezo_elofutes` (+ `_szakasz`) | timestamp és a szakasz azonosítója |
+| alvásfókuszok | `input_text.futes_alvas_fokuszok` | vesszővel elválasztott fókusznevek |
 | kinti hőmérséklet | nincs alapértelmezés (`entities.outside`) | °C |
 | 3 napos kinti átlag | nincs alapértelmezés (`entities.outdoor_3day`) | °C |
 | klíma COP | nincs alapértelmezés (`entities.cop`) | szám |
@@ -344,6 +349,50 @@ input_number.hutes_zona_<zona>_<szoba>
 
 Amelyik szobának nincs adott évszakra készlete – a fürdőnek nincs hűtési –,
 annál a táblázat gondolatjelet mutat, nem üres beviteli mezőt.
+
+## Szakaszok
+
+Ha a ház logikája szakaszokra bontja a napot (`input_text.futes_szakasz_aktiv`
+létezik), a ház tervét követő szobák – amelyeknek nincs saját
+`schedule_entity`-jük – már nem a heti `schedule` helpert követik, hanem az
+aktív szakaszt. Az ütemterv-kártya ilyenkor ennél a tervnél a heti sávok
+helyett a szakaszokat mutatja; a saját tervű szoba (a fürdő) heti nézete
+változatlan.
+
+Egy szakasz egy `input_text` (`segment_prefix` + azonosító), benne JSON:
+
+| kulcs | jelentés |
+|---|---|
+| `nev` | megjelenő név |
+| `s` | sorrend; a ház csak előre lép, a legnagyobb `s`-ből körbe |
+| `tip` | `ido` – időpontban; `alszik` – ha a felsorolt, otthon lévő személyek telefonja mind alvásfókuszban van; `ebred` – ha egyiküké kilép belőle |
+| `ido`, `elo` | `ido` típusnál az időpont, és `elo: 1` esetén előfűtés, hogy addigra meglegyen a cél |
+| `sz`, `tol`, `tart` | `alszik`/`ebred` típusnál a `person` azonosítók és a figyelési ablak; `tart`-kor mindenképp indul |
+| `korr` | `0` = nincs hőérzet-korrekció klímás fűtésnél (az éjszakára) |
+
+A hőmérsékletek ugyanúgy zónahelperek: `input_number.futes_zona_<id>_<szoba>`
+és `input_number.hutes_zona_<id>_<szoba>`.
+
+A kártya ezeket kezeli:
+
+- lista a sorrendben, a most aktív kiemelve, „óta" időponttal, és a
+  következő előfűtéssel a fejlécben;
+- szerkesztés: név, típus, időpont/előfűtés vagy személyek és ablak,
+  hőérzet-korrekció; sorrend fel/le; **Váltás most** (az aktív szakaszt és a
+  naplót írja);
+- **új szakasz**: a definíciót és a szobánkénti fűtési/hűtési helpereket
+  websocketen hozza létre (`input_text/create`, `input_number/create`,
+  admin jog kell), a hőmérsékleteket a komfortból indítva; a definíció
+  kerül be utoljára, hogy a logika soha ne lásson helperek nélküli szakaszt;
+- **törlés**: az entitásregiszterből kikeresett azonosítóval törli a
+  helpereket (`…/delete`); ha ez nem megy, a definíciót üresre állítja, így
+  a logika figyelmen kívül hagyja. Az aktív szakasz nem törölhető, és
+  legalább kettő mindig marad.
+- alul a szakasz × szoba hőmérséklet-táblázat az évszaknak megfelelően.
+
+A szobakártya zónaértékei és a szobasor sávfelirata („Komfort plusz",
+„Éjszaka 04:45-ig") szintén a szakaszokat mutatja. A `segments: false`
+kártyaopció visszakapcsolja a heti nézetet.
 
 ## Zóna-hőmérsékletek a szobakártyán
 

@@ -61,6 +61,17 @@ export const HOUSE_ENTITIES = {
   /* the weekly plan is a built-in Home Assistant schedule helper: on means
      the comfort band, off means the night band */
   schedule: 'schedule.futes_komfort',
+  /* segments: the day split into freely defined phases (comfort, comfort
+     plus, night, ...). Each phase is a JSON definition in its own
+     input_text (`segment_prefix` + id); the house logic switches between
+     them on a clock time or on the phones' sleep focus. When `segment_active`
+     exists, the rooms on the house plan follow it instead of `schedule`. */
+  segment_active: 'input_text.futes_szakasz_aktiv',
+  segment_log: 'input_text.futes_szakasz_naplo',
+  segment_prefix: 'input_text.futes_szakasz_def_',
+  segment_next: 'sensor.futes_kovetkezo_elofutes',
+  segment_next_zone: 'sensor.futes_kovetkezo_elofutes_szakasz',
+  sleep_focus: 'input_text.futes_alvas_fokuszok',
   zone_select: 'input_select.futes_zona',
   /* no sensible default: every house names its weather station differently */
   outside: null,
@@ -218,6 +229,7 @@ export const SCHEDULE_ZONES = ['komfort', 'ejszaka'];
 /** The five zones of the weekly schedule, with the Netatmo-like colours. */
 export const ZONES = [
   { key: 'komfort', icon: 'heat', colour: '#f5b301' },
+  { key: 'komfort_plusz', icon: 'heat', colour: '#f07a1a' },
   { key: 'ejszaka', icon: 'night', colour: '#3f6fd8' },
   { key: 'eco', icon: 'leaf', colour: '#3d9970' },
   { key: 'tavol', icon: 'away', colour: '#9aa0a6' },
@@ -225,6 +237,18 @@ export const ZONES = [
 ];
 
 export const ZONE_KEYS = ZONES.map((zone) => zone.key);
+
+/** Colours for segments the household adds itself, in order of creation. */
+export const SEGMENT_PALETTE = ['#9b59b6', '#16a085', '#e74c3c', '#2c82c9', '#c0a000', '#8e6e53'];
+
+/** How a segment starts: at a clock time, when everyone is asleep, or on waking. */
+export const SEGMENT_TYPES = ['ido', 'alszik', 'ebred'];
+
+/** The per-room setpoint helpers a new segment gets, within these bounds. */
+export const SEGMENT_TEMP_BOUNDS = {
+  futes: { min: 7, max: 30 },
+  hutes: { min: 16, max: 32 },
+};
 
 /** Monday first, as a Hungarian week is written. */
 export const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
