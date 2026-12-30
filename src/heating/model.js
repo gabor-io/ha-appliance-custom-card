@@ -124,7 +124,8 @@ export function comfortOf(hass, config, key) {
 
 export function buildHouseModel(hass, config) {
   const ids = houseEntities(config);
-  const heatingValue = Number(config?.heating_value) || DEFAULT_HEATING_VALUE;
+  const heatingValue =
+    Number(config?.heating_value) || num(hass, ids.heating_value) || DEFAULT_HEATING_VALUE;
 
   const used = num(hass, ids.used);
   const budget = num(hass, ids.budget);
@@ -170,19 +171,38 @@ export function buildHouseModel(hass, config) {
      forecast overshoot the budget itself, and saying "overshoot" before that
      point would cry wolf over gas the household is still entitled to */
   const balance = num(hass, ids.balance);
-  let outlook = null;
+  const cushion = reserve || 0;
+  let gasOnlyOutlook = null;
   if (balance !== null) {
-    const cushion = reserve || 0;
     if (balance >= 0) {
-      outlook = { state: 'ok', amount: balance, budgetLeft: balance + cushion };
+      gasOnlyOutlook = { state: 'ok', amount: balance, budgetLeft: balance + cushion };
       /* exactly at the edge the reserve is spent to the last cubic metre and
          nothing overshoots: `> 0` would call that an overshoot of zero, with
          an alarm to match */
     } else if (balance + cushion >= 0) {
-      outlook = { state: 'reserve', amount: -balance, budgetLeft: balance + cushion };
+      gasOnlyOutlook = { state: 'reserve', amount: -balance, budgetLeft: balance + cushion };
     } else {
-      outlook = { state: 'over', amount: -(balance + cushion), budgetLeft: 0 };
+      gasOnlyOutlook = { state: 'over', amount: -(balance + cushion), budgetLeft: 0 };
     }
+  }
+
+  /* The gas-only figure is a what-if: it is the outlook only while the house
+     really is told to run on gas alone. Otherwise the house's own forecast,
+     which knows how much the heat pumps carry, is the one to go by - calling
+     the what-if an overshoot would alarm over gas nobody is about to burn. */
+  const gasOnlyMode = stateOf(hass, ids.mode) === 'csak_gaz';
+  const expectedLeft = num(hass, ids.expected);
+  let outlook = gasOnlyOutlook ? { ...gasOnlyOutlook, kind: 'gas_only' } : null;
+  /* a forecast sensor that is only momentarily unavailable (a restart) must
+     not bring the what-if back as an alarm: then there is simply no outlook */
+  const seasonal = Boolean(stateObj(hass, ids.expected)) && !gasOnlyMode;
+  if (seasonal) {
+    outlook = expectedLeft === null ? null : {
+      kind: 'expected',
+      state: expectedLeft < 0 ? 'over' : expectedLeft < cushion ? 'reserve' : 'ok',
+      amount: expectedLeft < 0 ? -expectedLeft : Math.max(cushion - expectedLeft, 0),
+      budgetLeft: Math.max(expectedLeft, 0),
+    };
   }
 
   const sourceKey = stateOf(hass, ids.source);
@@ -212,7 +232,7 @@ export function buildHouseModel(hass, config) {
         (budget === null ? null : Math.round(budget * heatingValue)),
     },
     pace: { actual: pace, unknown: paceUnknown, heatingDaily, hotWater, lastsDays },
-    forecast: { gasOnly: num(hass, ids.forecast), balance, reserve, outlook },
+    forecast: { gasOnly: num(hass, ids.forecast), balance, reserve, outlook, seasonal },
     source: {
       key: isUnavailable(sourceKey) ? null : sourceKey,
       icon: source?.icon || 'info',
