@@ -94,6 +94,7 @@ const HU = {
     pace_title: 'Ütem',
     pace_actual: 'Mostani',
     pace_allowed: 'Fűtésre engedett',
+    pace_average: 'Átlagosan jut',
     per_day: 'm³/nap',
     pace_unknown: 'még nincs elég leolvasás',
     lasts: 'Ezzel az ütemmel a keret ~{days} napig tart',
@@ -102,6 +103,10 @@ const HU = {
     forecast_ok: 'Csak gázzal is beleférne, a tartalékon felül {balance} m³ maradna',
     forecast_reserve: 'Csak gázzal a {reserve} m³-es tartalékból {balance} m³ fogyna, a keretből {left} m³ maradna',
     forecast_bad: 'Csak gázzal {balance} m³-rel lépné túl a keretet',
+    period_end: 'az időszak vége',
+    expected_ok: 'Várhatóan belefér a keretbe: a végén ({until}) kb. {left} m³ maradna',
+    expected_reserve: 'Várhatóan belefér a keretbe, de szűken: a végén ({until}) kb. {left} m³ maradna, kevesebb a {reserve} m³-es tartaléknál',
+    expected_over: 'Várhatóan kb. {amount} m³-rel lépné túl a keretet az időszak végéig ({until})',
     hot_water: 'Melegvíz és főzés: {value} m³/nap',
 
     /* source */
@@ -136,7 +141,7 @@ const HU = {
     meter_save: 'Rögzít',
     meter_invalid: 'Számot írj be, pl. 24781,42',
     meter_last: 'Utolsó leolvasás: {when}',
-    stale: 'Az óraállás 24 óránál régebbi – olvasd le a gázórát',
+    stale: 'Az óraállás 2 napnál régebbi – olvasd le a gázórát',
     power_budget: 'Áramkeret: elfogyott',
 
     /* confirm */
@@ -366,6 +371,7 @@ const EN = {
     pace_title: 'Pace',
     pace_actual: 'Current',
     pace_allowed: 'Allowed for heating',
+    pace_average: 'Average left per day',
     per_day: 'm³/day',
     pace_unknown: 'not enough readings yet',
     lasts: 'At this pace the budget lasts ~{days} days',
@@ -374,6 +380,10 @@ const EN = {
     forecast_ok: 'Gas alone would fit, with {balance} m³ to spare above the reserve',
     forecast_reserve: 'Gas alone would use {balance} m³ of the {reserve} m³ reserve, leaving {left} m³ of the budget',
     forecast_bad: 'Gas alone would overshoot the budget by {balance} m³',
+    period_end: 'the end of the period',
+    expected_ok: 'Expected to fit the budget: about {left} m³ left at the end ({until})',
+    expected_reserve: 'Expected to fit the budget, but only just: about {left} m³ left at the end ({until}), less than the {reserve} m³ reserve',
+    expected_over: 'Expected to overshoot the budget by about {amount} m³ by the end of the period ({until})',
     hot_water: 'Hot water and cooking: {value} m³/day',
 
     source_title: 'Heating now',
@@ -406,7 +416,7 @@ const EN = {
     meter_save: 'Save',
     meter_invalid: 'Enter a number, e.g. 24781.42',
     meter_last: 'Last reading: {when}',
-    stale: 'The meter reading is over 24 hours old - please read the meter',
+    stale: 'The meter reading is over 2 days old - please read the meter',
     power_budget: 'Electricity budget: used up',
 
     cool_confirm: 'Manual cooling during the heating season - are you sure?',

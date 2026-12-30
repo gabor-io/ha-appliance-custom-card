@@ -47,7 +47,9 @@ Mind felülírható a kártya `entities:` blokkjából; itt az alapértelmezés 
 | fűtésre engedett napi | `sensor.gaz_futesi_keret_napi` | m³/nap |
 | melegvíz napi | `input_number.gaz_melegviz_napi` | m³/nap |
 | előrejelzés csak gázzal | `sensor.gaz_elorejelzes_csak_gaz` | m³ |
-| előrejelzés egyenleg | `sensor.gaz_elorejelzes_egyenleg` | m³: maradék − tartalék − előrejelzés. Negatívnál előbb a tartalék fogy; a keretet csak a tartaléknál nagyobb hiány lépi túl, a kártya csak akkor riaszt |
+| előrejelzés egyenleg | `sensor.gaz_elorejelzes_egyenleg` | m³: maradék − tartalék − előrejelzés. Negatívnál előbb a tartalék fogy; a keretet csak a tartaléknál nagyobb hiány lépi túl, a kártya csak akkor riaszt. Csak gázos mérleg: akkor szerepel a kártyán, ha a mód `csak_gaz`, vagy ha nincs várható maradék |
+| várható maradék | `sensor.gazkeret_varhato_maradek` | m³: a ház saját előrejelzése szerint az időszak végén megmaradó keret (a klíma részével együtt). Ha van, ez az előrejelzés és a riasztás alapja, és az egyenes vonalú ütemvetítés elmarad |
+| égéshő | `input_number.gaz_egesho` | MJ/m³, a MJ-ban kiírt fogyáshoz |
 | üzemmód | `input_select.futes_mod` | `auto` \| `csak_gaz` \| `csak_klima` \| `tavol` \| `fagyvedelem` \| `ki` |
 | távollét: cél minden szobában (fűtés) | `input_number.futes_tavollet_cel` | °C, `tavol` módban, **állítható a kártyáról** |
 | távollét: cél minden szobában (hűtés) | `input_number.hutes_tavollet_cel` | °C, hűtési évszakban ezt mutatja és állítja |
@@ -425,7 +427,7 @@ kártyán alapértelmezés, és a `show_zones` kapcsolóval állítható.
 | `zone_on` / `zone_off` | `komfort` / `ejszaka` | a sávon belüli és kívüli zóna |
 | `felt_prefix` / `comfort_prefix` | `sensor.hoerzet` / `sensor.komfort` | a komfortszenzorok előtagja |
 | `heat_prefix` / `cool_prefix` | `input_number.futes_zona` / `input_number.hutes_zona` | zónahőmérséklet-helperek előtagja |
-| `heating_value` | `34.92` | égéshő, MJ/m³ |
+| `heating_value` | `input_number.gaz_egesho`, majd `34.92` | égéshő, MJ/m³ |
 | `budget_mj` | – | a keret MJ-ban, ha a számlán ez a hiteles szám |
 | `room` / `szoba` | – | egyetlen szobára szűkíti a szobakártyát |
 | `rooms[].climate` | – | a szoba termosztátja (template `climate` entitás) |

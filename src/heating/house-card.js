@@ -15,11 +15,23 @@ import { STYLES } from './styles.js';
 import { icon } from '../shared/icons.js';
 import { escapeHtml, formatClock, formatDecimal } from '../shared/format.js';
 
-/* one sentence for the gas-only outlook: it fits above the reserve, it eats
-   into the reserve but stays inside the budget, or it overshoots the budget */
-function forecastText(forecast, t, hass) {
+/* one sentence for the outlook: it fits above the reserve, it eats into the
+   reserve but stays inside the budget, or it overshoots the budget. The
+   expected outlook is an estimate, so it is shown in whole cubic metres and
+   names the last day it speaks of. */
+function forecastText(model, t, hass) {
+  const { forecast, gas } = model;
   const o = forecast.outlook;
   if (!o) return '';
+  if (o.kind === 'expected') {
+    const values = {
+      until: gas.daysLeft === null ? t('ui.period_end') : formatPeriodEnd(gas.daysLeft, hass),
+      amount: formatDecimal(o.amount, hass, 0),
+      reserve: formatDecimal(forecast.reserve || 0, hass, 0),
+      left: formatDecimal(o.budgetLeft, hass, 0),
+    };
+    return fill(t(`ui.expected_${o.state}`), values);
+  }
   const values = {
     balance: formatDecimal(o.amount, hass, 1),
     reserve: formatDecimal(forecast.reserve || 0, hass, 0),
@@ -27,6 +39,16 @@ function forecastText(forecast, t, hass) {
   };
   const key = o.state === 'ok' ? 'ui.forecast_ok' : o.state === 'reserve' ? 'ui.forecast_reserve' : 'ui.forecast_bad';
   return fill(t(key), values);
+}
+
+/* `daysLeft` counts today, so the last day of the period is one less away */
+function formatPeriodEnd(daysLeft, hass) {
+  const end = new Date();
+  end.setDate(end.getDate() + Math.max(Math.round(daysLeft) - 1, 0));
+  return end.toLocaleDateString(hass?.locale?.language || hass?.language || undefined, {
+    month: 'long',
+    day: 'numeric',
+  });
 }
 
 export const HOUSE_DEFAULTS = {
@@ -195,7 +217,7 @@ export class HouseHeatingCard extends HTMLElement {
        reserve is what the reserve is for, and the pace section says so */
     if (model.forecast.outlook?.state === 'over') {
       alerts.push(
-        `<div class="alert">${icon('heat')}<span>${escapeHtml(forecastText(model.forecast, t, this._hass))}</span></div>`,
+        `<div class="alert">${icon('heat')}<span>${escapeHtml(forecastText(model, t, this._hass))}</span></div>`,
       );
     }
 
@@ -290,7 +312,13 @@ export class HouseHeatingCard extends HTMLElement {
 
     const allowedTotal =
       pace.heatingDaily === null ? null : pace.heatingDaily + (pace.hotWater || 0);
-    const over = allowedTotal !== null && pace.actual !== null && pace.actual > allowedTotal;
+    /* the allowance is a flat average up to the end of the period, summer
+       included, so in winter the real pace is always above it. With a seasonal
+       forecast at hand that alone is no warning - the forecast decides. */
+    const { seasonal } = forecast;
+    const over = seasonal
+      ? forecast.outlook?.state === 'over'
+      : allowedTotal !== null && pace.actual !== null && pace.actual > allowedTotal;
 
     const boxes = [
       `<div class="pacebox${over ? ' over' : ''}">
@@ -301,14 +329,14 @@ export class HouseHeatingCard extends HTMLElement {
       allowedTotal === null
         ? ''
         : `<div class="pacebox">
-            <div class="k">${escapeHtml(t('ui.pace_allowed'))}</div>
+            <div class="k">${escapeHtml(t(seasonal ? 'ui.pace_average' : 'ui.pace_allowed'))}</div>
             <div class="v">${escapeHtml(formatDecimal(allowedTotal, this._hass, 1))}</div>
             <div class="u">${escapeHtml(t('ui.per_day'))}</div>
           </div>`,
     ].join('');
 
     const lasts =
-      pace.lastsDays === null
+      pace.lastsDays === null || seasonal
         ? ''
         : gas.daysLeft !== null && pace.lastsDays < gas.daysLeft
           ? `<div class="muted">${escapeHtml(t('ui.lasts_short'))}</div>`
@@ -322,7 +350,7 @@ export class HouseHeatingCard extends HTMLElement {
     const forecastLine =
       !this._config.show_forecast || !forecast.outlook
         ? ''
-        : `<div class="muted">${escapeHtml(forecastText(forecast, t, this._hass))}</div>`;
+        : `<div class="muted">${escapeHtml(forecastText(model, t, this._hass))}</div>`;
 
     return `
       <div class="section">

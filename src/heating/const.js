@@ -42,6 +42,10 @@ export const HOUSE_ENTITIES = {
   hot_water_daily: 'input_number.gaz_melegviz_napi',
   forecast: 'sensor.gaz_elorejelzes_csak_gaz',
   balance: 'sensor.gaz_elorejelzes_egyenleg',
+  /* what the house itself expects to have left of the budget at the end of
+     the period, running the way it actually runs (heat pumps included) */
+  expected: 'sensor.gazkeret_varhato_maradek',
+  heating_value: 'input_number.gaz_egesho',
 
   mode: 'input_select.futes_mod',
   season_select: 'input_select.klima_evszak',
